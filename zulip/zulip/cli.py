@@ -10,12 +10,15 @@ import zulip
 logging.basicConfig(stream=sys.stdout, level=logging.INFO)
 log = logging.getLogger("zulip-cli")
 
-client = zulip.Client(config_file="~/zuliprc")
 
-
-@click.group()
-def cli() -> None:
-    pass
+@click.group(invoke_without_command=True)
+@click.pass_context
+def cli(ctx: click.Context) -> None:
+    if ctx.invoked_subcommand is None:
+        click.echo(ctx.get_help())
+    else:
+        # This initialization could be delayed further
+        ctx.obj = zulip.Client(config_file="~/zuliprc")
 
 
 def exit_on_result(result: str) -> None:
@@ -37,6 +40,7 @@ def log_exit(response: Dict[str, Any]) -> None:
 
 
 @cli.command()
+@click.pass_obj
 @click.argument("recipients", type=str, nargs=-1)
 @click.option(
     "--stream",
@@ -51,7 +55,9 @@ def log_exit(response: Dict[str, Any]) -> None:
     help="Allows the user to specify a subject for the message.",
 )
 @click.option("--message", "-m", required=True)
-def send_message(recipients: List[str], stream: str, subject: str, message: str) -> None:
+def send_message(
+    client: zulip.Client, recipients: List[str], stream: str, subject: str, message: str
+) -> None:
     """Sends a message and optionally prints status about the same."""
 
     # Sanity check user data
@@ -94,15 +100,17 @@ def send_message(recipients: List[str], stream: str, subject: str, message: str)
 
 
 @cli.command()
-def upload_file() -> None:
+@click.pass_obj
+def upload_file(client: zulip.Client) -> None:
     """Upload a single file and get the corresponding URI."""
     # TODO
 
 
 @cli.command()
+@click.pass_obj
 @click.argument("message_id", type=int)
 @click.option("--message", "-m", required=True)
-def update_message(message_id: int, message: str) -> None:
+def update_message(client: zulip.Client, message_id: int, message: str) -> None:
     """Edit/update the content or topic of a message."""
     request = {
         "message_id": message_id,
@@ -113,8 +121,9 @@ def update_message(message_id: int, message: str) -> None:
 
 
 @cli.command()
+@click.pass_obj
 @click.argument("message_id", type=int)
-def delete_message(message_id: int) -> None:
+def delete_message(client: zulip.Client, message_id: int) -> None:
     """Permanently delete a message."""
     response = client.delete_message(message_id)
     log_exit(response)
@@ -126,9 +135,10 @@ def delete_message(message_id: int) -> None:
 
 
 @cli.command()
+@click.pass_obj
 @click.argument("message_id", type=int)
 @click.argument("emoji_name")
-def add_reaction(message_id: int, emoji_name: str) -> None:
+def add_reaction(client: zulip.Client, message_id: int, emoji_name: str) -> None:
     """Add an emoji reaction to a message."""
     request = {
         "message_id": message_id,
@@ -140,9 +150,10 @@ def add_reaction(message_id: int, emoji_name: str) -> None:
 
 
 @cli.command()
+@click.pass_obj
 @click.argument("message_id", type=int)
 @click.argument("emoji_name")
-def remove_reaction(message_id: int, emoji_name: str) -> None:
+def remove_reaction(client: zulip.Client, message_id: int, emoji_name: str) -> None:
     """Remove an emoji reaction from a message."""
     request = {
         "message_id": message_id,
@@ -160,8 +171,9 @@ def remove_reaction(message_id: int, emoji_name: str) -> None:
 
 
 @cli.command()
+@click.pass_obj
 @click.argument("message_id", type=int)
-def get_message_history(message_id: int) -> None:
+def get_message_history(client: zulip.Client, message_id: int) -> None:
     """Fetch the message edit history of a previously edited message.
     Note that edit history may be disabled in some organizations; see https://zulip.com/help/view-a-messages-edit-history.
     """
@@ -174,7 +186,8 @@ def get_message_history(message_id: int) -> None:
 
 
 @cli.command()
-def mark_all_as_read() -> None:
+@click.pass_obj
+def mark_all_as_read(client: zulip.Client) -> None:
     """Marks all of the current user's unread messages as read."""
     response = client.mark_all_as_read()
     log_exit(response)
@@ -184,7 +197,8 @@ def mark_all_as_read() -> None:
 
 
 @cli.command()
-def get_subscriptions() -> None:
+@click.pass_obj
+def get_subscriptions(client: zulip.Client) -> None:
     """Get all streams that the user is subscribed to."""
     response = client.get_subscriptions()
     log_exit(response)
