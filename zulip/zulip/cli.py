@@ -10,6 +10,8 @@ import zulip
 logging.basicConfig(stream=sys.stdout, level=logging.INFO)
 log = logging.getLogger("zulip-cli")
 
+DEFAULT_ZULIPRC_PATH = "~/zuliprc"
+
 
 @click.group(invoke_without_command=True)
 @click.pass_context
@@ -17,8 +19,12 @@ def cli(ctx: click.Context) -> None:
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
     else:
-        # This initialization could be delayed further
-        ctx.obj = zulip.Client(config_file="~/zuliprc")
+        try:
+            # This initialization could be delayed further
+            ctx.obj = zulip.Client(config_file=DEFAULT_ZULIPRC_PATH)
+        except zulip.ConfigNotFoundError:
+            click.echo(f"Configuration could not be found at '{DEFAULT_ZULIPRC_PATH}'")
+            sys.exit(1)
 
 
 def exit_on_result(result: str) -> None:
