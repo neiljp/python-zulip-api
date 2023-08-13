@@ -13,17 +13,34 @@ log = logging.getLogger("zulip-cli")
 DEFAULT_ZULIPRC_PATH = "~/zuliprc"
 
 
+class CLIClient(zulip.Client):
+    def __init__(self, config_file: str) -> None:
+        super().__init__(config_file=config_file)
+
+
 @click.group(invoke_without_command=True)
+@click.option(
+    "--config-file",
+    "-c",
+    "config_file",
+    default=DEFAULT_ZULIPRC_PATH,
+    show_default=True,
+    help="Zulip configuration file",
+)
 @click.pass_context
-def cli(ctx: click.Context) -> None:
+def cli(ctx: click.Context, config_file: str) -> None:
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
     else:
         try:
             # This initialization could be delayed further
-            ctx.obj = zulip.Client(config_file=DEFAULT_ZULIPRC_PATH)
+            ctx.obj = CLIClient(config_file)
         except zulip.ConfigNotFoundError:
-            click.echo(f"Configuration could not be found at '{DEFAULT_ZULIPRC_PATH}'")
+            click.echo(f"Configuration could not be found at '{config_file}'")
+            if config_file == DEFAULT_ZULIPRC_PATH:
+                click.echo(
+                    "If your zuliprc file is elsewhere, consider the -c/--config-file option"
+                )
             sys.exit(1)
 
 
